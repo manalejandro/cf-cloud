@@ -1,11 +1,16 @@
-import { pbkdf2, timingSafeEqual } from 'node:crypto';
+import { pbkdf2, scryptSync, timingSafeEqual } from 'node:crypto';
 import { E,body,stmt,run,fail,result,sameOrigin } from './cloud-common';
 const ITERS=600000,TTL=604800,COOKIE='__Host-cfcloud',utf=new TextEncoder();
 function hex(a:ArrayBuffer|Uint8Array){const b=a instanceof Uint8Array?a:new Uint8Array(a);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')}
 function unhex(s:string){return Uint8Array.from(s.match(/../g)??[],x=>parseInt(x,16))}
 const rand=(n:number)=>hex(crypto.getRandomValues(new Uint8Array(n)));
 async function digest(s:string){return hex(await crypto.subtle.digest('SHA-256',utf.encode(s)))}
-async function verifier(password:string,salt:string){
+const KDF='scrypt-32768-8-3';
+const LEGACY='pbkdf2-sha256-600000';
+// The iterations field is retained for old PBKDF2 databases; kdf selects the actual algorithm.
+async function verifier(password:string,salt:string,kdf=KDF){
+ if(kdf===KDF){try{return hex(scryptSync(utf.encode(password),unhex(salt),32,{N:32768,r:8,p:3,maxmem:64*1024*1024}))}catch{return fail(503,'password_hash_unavailable')}}
+ if(kdf!==LEGACY)return fail(503,'password_hash_unavailable');
  const s=unhex(salt);
  try{const k=await crypto.subtle.importKey('raw',utf.encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:s,iterations:ITERS},k,256))}
  catch{try{const v=await new Promise<Uint8Array>((res,rej)=>pbkdf2(utf.encode(password),s,ITERS,32,'sha256',(e,b)=>e?rej(e):res(b)));return hex(v)}catch{return fail(503,'password_hash_unavailable')}}
@@ -35,10 +40,10 @@ export const authPost=(r:Request)=>run(async()=>{
  const t=rand(32),hashed=await digest(t),expiry=Math.floor(Date.now()/1000)+TTL;let id:string;
  if(d.action==='register'){
   id=crypto.randomUUID();const salt=rand(16),v=await verifier(password,salt);
-  await E().DB.batch([stmt('INSERT INTO users VALUES(?,?,?,?,?)',id,username,salt,v,ITERS),stmt('INSERT INTO sessions VALUES(?,?,?)',hashed,id,expiry)]);
+  await E().DB.batch([stmt('INSERT INTO users(id,username,salt,verifier,iterations,kdf) VALUES(?,?,?,?,?,?)',id,username,salt,v,ITERS,KDF),stmt('INSERT INTO sessions VALUES(?,?,?)',hashed,id,expiry)]);
  }else{
-  const u=await stmt('SELECT id,salt,verifier FROM users WHERE username=?',username).first<{id:string;salt:string;verifier:string}>();
-  const v=await verifier(password,u?.salt??'00000000000000000000000000000000');
+  const u=await stmt('SELECT id,salt,verifier,kdf FROM users WHERE username=?',username).first<{id:string;salt:string;verifier:string;kdf:string}>();
+  const v=await verifier(password,u?.salt??'00000000000000000000000000000000',u?.kdf??KDF);
   const match=timingSafeEqual(unhex(v),unhex(u?.verifier??'00'.repeat(32)));if(!u||!match)fail(401,'invalid_credentials');
   id=u.id;await stmt('INSERT INTO sessions VALUES(?,?,?)',hashed,id,expiry).run();
  }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { randomUUID,randomBytes } from 'node:crypto';
+import { randomUUID,randomBytes,scryptSync } from 'node:crypto';
 import { Miniflare,convertV4MiniflareOptions } from 'miniflare';
 
 const root=resolve('.cloudflare/output/v1/workers/default');
@@ -29,12 +29,14 @@ try{
   const db=await mf.getD1Database('DB');
   const sql=await readFile('migrations/0001_cloud.sql','utf8');
   for(const s of sql.split(/(?=^CREATE\s)/m).map(s=>s.trim()).filter(Boolean))await db.prepare(s).run();
+ await db.prepare(await readFile('migrations/0002_password_kdf.sql','utf8')).run();
   check('fresh local D1 initialized',!!(await db.prepare("SELECT name FROM sqlite_master WHERE name='entries'").first()));
   const home=await call('/');check('app HTML and metadata',/cf-cloud/i.test(await home.text()));
   check('anonymous session',(await (await call('/api/auth')).json()).user===null);
   await call('/api/files','GET','',undefined,401);check('anonymous files denied',true);
   const aUser='a'+randomUUID().replaceAll('-','').slice(0,12),bUser='b'+randomUUID().replaceAll('-','').slice(0,12),pw=randomBytes(24).toString('hex');
   const a=await auth('register',aUser,pw,201),b=await auth('register',bUser,pw,201);check('independent accounts',a!==b);
+ const hashRow=await db.prepare('SELECT salt,verifier,kdf FROM users WHERE username=?').bind(aUser).first();check('scrypt KDF and independent Node known answer',hashRow.kdf==='scrypt-32768-8-3'&&hashRow.verifier===scryptSync(pw,Buffer.from(hashRow.salt,'hex'),32,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex'));
   await auth('login',aUser,'incorrect password',401);const a2=await auth('login',aUser,pw);check('login works',a2!==a);
   check('initial empty drive',(await listing(a)).items.length===0);
   const folder=(await (await call('/api/folders','POST',a,{name:'Documents',parent:null},201)).json()).item;
