@@ -1,0 +1,42 @@
+{
+  "name": "cf-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@vinext/cloudflare": "^1.5.1",
+    "react": "latest",
+    "react-dom": "latest",
+    "react-server-dom-webpack": "^19.3.1",
+    "vinext": "^1.4.9"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@tailwindcss/postcss": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.4.0",
+    "tailwindcss": "latest",
+    "typescript": "latest",
+    "vite": "^8.4.6",
+    "miniflare": "5.20261217.1"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "vite preview",
+    "deploy": "vinext-cloudflare deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node scripts/smoke-local.mjs"
+  },
+  "license": "MIT",
+  "description": "A private multilingual file workspace on Cloudflare Workers",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manalejandro/cf-cloud.git"
+  }
+}
