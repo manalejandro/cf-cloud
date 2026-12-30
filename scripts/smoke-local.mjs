@@ -61,19 +61,19 @@ try{
  await auth('login',aUser,pw,403);
  const aRow=await db.prepare('SELECT id,salt,verifier,kdf FROM users WHERE email=?').bind(aUser).first();
  check('scrypt independent known answer',aRow.kdf==='scrypt-32768-8-3'&&aRow.verifier===scryptSync(pw,Buffer.from(aRow.salt,'hex'),32,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex'));
- await post('/api/admin',{action:'approve',id:aRow.id},admin,409);check('admin cannot approve unverified email');
+ await post('/api/admin',{action:'approve',id:aRow.id},admin);const preapproved=await db.prepare('SELECT status,verified_at FROM users WHERE id=?').bind(aRow.id).first();check('admin approves before verification without claiming email ownership',preapproved.status==='approved'&&preapproved.verified_at===null);await auth('login',aUser,pw,403);check('preapproved unverified account cannot sign in');
  await auth('resend',aUser,pw,202);const renewed=await tokenFor(db,aUser);assert.notEqual(renewed,at);
  await auth('verify','',pw,400,{token:at});at=renewed;
  await auth('verify','',pw+'wrong',401,{token:at});
  await auth('verify','',pw,200,{token:at});await auth('verify','',pw,400,{token:at});check('email link replacement, password proof and single use');
- await auth('login',aUser,pw,403);check('verified alone cannot sign in');
+ check('verification preserves prior administrative approval',(await db.prepare('SELECT status FROM users WHERE id=?').bind(aRow.id).first()).status==='approved');
  await post('/api/admin',{action:'approve',id:aRow.id},admin);
  const a=cookie(await auth('login',aUser,pw));let p=a.split('=')[1].split('.');
  check('JWT signature and claims',p.length===3&&createHmac('sha256',Buffer.from(jwtSecret,'hex')).update(p[0]+'.'+p[1]).digest('base64url')===p[2]&&JSON.parse(Buffer.from(p[1],'base64url')).sub===aRow.id);
  await call('/api/admin','GET',a,undefined,403);check('approved non-admin cannot access administration');
  await auth('register',bUser,pw,202);const bt=await tokenFor(db,bUser);
  const bRow=await db.prepare('SELECT id FROM users WHERE email=?').bind(bUser).first();
- await auth('verify','',pw,200,{token:bt});await post('/api/admin',{action:'approve',id:bRow.id},admin);
+ await auth('verify','',pw,200,{token:bt});await auth('login',bUser,pw,403);check('verified alone cannot sign in');await post('/api/admin',{action:'approve',id:bRow.id},admin);
  const b=cookie(await auth('login',bUser,pw));
  check('new account default quota 100 MB',(await listing(a)).quota===100000000);
  const folder=(await (await post('/api/folders',{name:'Documents',parent:null},a,201)).json()).item;
@@ -101,7 +101,7 @@ try{
  check('admin streams file above former 20 MiB cap',(await listing(admin)).usage===big.length&&af.size===big.length);
  const tail=await call('/api/files/'+af.id,'GET',admin,undefined,206,{Range:'bytes=-1'});check('large file last byte preserved',new Uint8Array(await tail.arrayBuffer())[0]===91);
  await call('/api/files/'+af.id,'DELETE',admin,undefined,204);check('admin deletion releases actual bytes',(await listing(admin)).usage===0);
- await post('/api/admin',{action:'suspend',id:bRow.id},admin);await call('/api/files','GET',b,undefined,401);check('suspension revokes access');
+ await post('/api/admin',{action:'suspend',id:bRow.id},admin);await call('/api/files','GET',b,undefined,401);check('suspension revokes access');await auth('login',bUser,pw,403);await post('/api/admin',{action:'approve',id:bRow.id},admin);await call('/api/files','GET',b,undefined,401);const restored=cookie(await auth('login',bUser,pw));await listing(restored);check('reactivation requires a fresh session');await post('/api/admin',{action:'suspend',id:oldId},admin);await call('/api/files','GET',old,undefined,401);await post('/api/admin',{action:'approve',id:oldId},admin);await call('/api/files','GET',old,undefined,401);const oldRestored=cookie(await auth('login','old-user',oldPw));check('legacy reactivation preserves original files and quota',(await listing(oldRestored)).quota===268435456&&await (await call('/api/files/'+oldFile,'GET',oldRestored)).text()==='old');
  await post('/api/auth',{action:'logout'},a);await call('/api/files','GET',a,undefined,401);check('JWT logout revokes session');
  if(process.env.CFCLOUD_BROWSER_TEST==='1'){const {checkBrowser}=await import('./browser-check.mjs');await checkBrowser(mf,adminEmail,adminPw,temp,check)}
  console.log('LOCAL ONLY: '+passed+' integration checks passed; simulated emails never sent.');

@@ -19,8 +19,8 @@ export const adminPost=(r:Request)=>run(async()=>{
  const id=d.id,n=Math.floor(Date.now()/1000);
  if(d.action==='approve'||d.action==='suspend'){
  const status=d.action==='approve'?'approved':'suspended';
- const u=await stmt("UPDATE users SET status=? WHERE id=? AND (?='suspended' OR verified_at IS NOT NULL) RETURNING id",status,id,status).first();
- if(!u)fail(409,'email_verification_required');
+ const u=await stmt("UPDATE users SET status=CASE WHEN ?='approved' AND status IN('legacy','suspended') AND email IS NULL AND verified_at IS NULL THEN 'legacy' ELSE ? END WHERE id=? RETURNING id",status,status,id).first();
+ if(!u)fail(404,'not_found');
  if(status==='suspended')await stmt('DELETE FROM sessions WHERE owner=?',id).run();
  await stmt('INSERT INTO admin_audit(action,target,at) VALUES(?,?,?)',status,id,n).run();return result({saved:true});
  }
