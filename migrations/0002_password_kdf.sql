@@ -1,1 +1,0 @@
-ALTER TABLE users ADD COLUMN kdf TEXT NOT NULL DEFAULT 'pbkdf2-sha256-600000' CHECK(kdf IN ('pbkdf2-sha256-600000','scrypt-32768-8-3'));

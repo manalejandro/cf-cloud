@@ -1,3 +1,4 @@
+import { schemaSteps, ensureSchema } from '../lib/cloud-schema.ts';
 import assert from 'node:assert/strict';
 import { readFile,mkdtemp,readdir } from 'node:fs/promises';
 import { readdirSync } from 'node:fs';
@@ -9,7 +10,7 @@ const root=resolve('.cloudflare/output/v1/workers/default'),base='http://localho
 const temp=await mkdtemp(join(tmpdir(),'cfcloud-test-'));process.env.TMPDIR=temp;
 const adminEmail='admin@example.invalid',adminPw=randomBytes(24).toString('hex'),salt=randomBytes(16),hash=scryptSync(adminPw,salt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024}),jwtSecret=randomBytes(32).toString('hex');
 const mf=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',port:0,cf:false,modules:[resolve(root,'bundle/index.js'),...readdirSync(resolve(root,'bundle'),{recursive:true}).filter(p=>typeof p==='string'&&p.endsWith('.js')&&p!=='index.js').map(p=>resolve(root,'bundle',p))].map(path=>({type:'ESModule',path})),modulesRoot:resolve(root,'bundle'),compatibilityDate:'2026-12-28',compatibilityFlags:['nodejs_compat'],
- d1Databases:{DB:'cf-cloud-test-db'},r2Buckets:{FILES:'cf-cloud-test-files'},d1Persist:false,r2Persist:false,
+ d1Databases:{DB:'cf-cloud-test-db',FRESH_DB:'cf-cloud-fresh-test-db',V3_DB:'cf-cloud-v3-test-db'},r2Buckets:{FILES:'cf-cloud-test-files'},d1Persist:false,r2Persist:false,
  bindings:{JWT_SECRET:jwtSecret,ADMIN_EMAIL:adminEmail,ADMIN_PASSWORD_HASH:salt.toString('hex')+':'+hash.toString('hex'),EMAIL_FROM:'sender@example.invalid'},
  email:{send_email:[{name:'EMAIL'}]},serviceBindings:{ASSETS:async req=>{const pathname=new URL(req.url).pathname;const target=resolve(root,'assets','.'+pathname);if(!target.startsWith(resolve(root,'assets')+'/')||(!pathname.startsWith('/_next/static/')&&pathname!=='/cfcloud-logo.svg'))return new Response('Not found',{status:404});try{return new Response(await readFile(target),{headers:{'Content-Type':pathname.endsWith('.svg')?'image/svg+xml':pathname.endsWith('.css')?'text/css':pathname.endsWith('.js')?'application/javascript':'application/octet-stream'}})}catch{return new Response('Not found',{status:404})}}}}));
 let passed=0;
@@ -34,17 +35,15 @@ async function tokenFor(db,address){
 }
 try{
  const db=await mf.getD1Database('DB'),r2=await mf.getR2Bucket('FILES');
- const sql=await readFile('migrations/0001_cloud.sql','utf8');
- for(const s of sql.split(/(?=^CREATE\s)/m).map(s=>s.trim()).filter(Boolean))await db.prepare(s).run();
- await db.prepare(await readFile('migrations/0002_password_kdf.sql','utf8')).run();
+ for (const step of schemaSteps.slice(0,2)) await db.batch(step.map(sql=>db.prepare(sql)));
  const oldId=randomUUID(),oldFile=randomUUID(),oldFolder=randomUUID(),oldPw=randomBytes(24).toString('hex'),osalt=randomBytes(16);
  await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').bind(oldId,'old-user',osalt.toString('hex'),scryptSync(oldPw,osalt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex'),600000,'scrypt-32768-8-3').run();
  await db.prepare("INSERT INTO entries VALUES(?,?,NULL,'Legacy folder','folder',0,'ready','2026-12-01')").bind(oldFolder,oldId).run();
  await db.prepare("INSERT INTO entries VALUES(?,?,?,'legacy.txt','file',3,'ready','2026-12-01')").bind(oldFile,oldId,oldFolder).run();
  await r2.put('objects/'+oldFile,'old');
- const migration=await readFile('migrations/0003_accounts_shares.sql','utf8');
- const statements=migration.split('\n').filter(l=>!l.trim().startsWith('--')).join('\n').split(/(?=^(?:ALTER|CREATE|INSERT|UPDATE|DROP)\s)/m).map(s=>s.trim()).filter(s=>/^(ALTER|CREATE|INSERT|UPDATE|DROP)\s/.test(s));
- await db.batch(statements.map(s=>db.prepare(s)));
+ await call('/api/auth');
+ const fresh=await mf.getD1Database('FRESH_DB'); await Promise.all([ensureSchema(fresh),ensureSchema(fresh)]); await ensureSchema(fresh); check('fresh native schema is repeatable and contains default quota',(await fresh.prepare('SELECT quota_bytes FROM instance_settings WHERE id=1').first()).quota_bytes===100000000 && (await fresh.prepare('PRAGMA table_info(users)').all()).results.some(c=>c.name==='email_verification_method'));
+ const v3=await mf.getD1Database('V3_DB'); for(const step of schemaSteps.slice(0,3))await v3.batch(step.map(sql=>v3.prepare(sql))); await v3.prepare("INSERT INTO users(id,username,salt,verifier,iterations,kdf,email,status) VALUES('pending-fixture','pending-fixture','s','v',600000,'scrypt-32768-8-3','pending@example.invalid','pending')").run();await ensureSchema(v3);check('native v3 upgrade preserves pending status and verification provenance',(await v3.prepare("SELECT status,email_verification_method FROM users WHERE id='pending-fixture'").first()).status==='pending'&&(await v3.prepare("SELECT email_verification_method FROM users WHERE id='pending-fixture'").first()).email_verification_method===null);
  check('migration preserves account and original file metadata',(await db.prepare('SELECT count(*) AS n FROM entries WHERE owner=?').bind(oldId).first()).n===2);
  const old=cookie(await auth('login','old-user',oldPw));
  check('legacy login and quota preserved',(await listing(old)).quota===268435456);
@@ -70,7 +69,7 @@ try{
  await post('/api/admin',{action:'approve',id:aRow.id},admin);
  const a=cookie(await auth('login',aUser,pw));let p=a.split('=')[1].split('.');
  check('JWT signature and claims',p.length===3&&createHmac('sha256',Buffer.from(jwtSecret,'hex')).update(p[0]+'.'+p[1]).digest('base64url')===p[2]&&JSON.parse(Buffer.from(p[1],'base64url')).sub===aRow.id);
- await call('/api/admin','GET',a,undefined,403);check('approved non-admin cannot access administration');
+ await call('/api/admin','GET',a,undefined,403);check('approved non-admin cannot access administration');await post('/api/admin',{action:'verify_email',id:aRow.id,confirmation:aUser},a,403);await post('/api/admin',{action:'delete_user',id:aRow.id,confirmation:aRow.id},a,403);check('admin-only manual verification and deletion');const manualEmail='manual@example.invalid';await auth('register',manualEmail,pw,202);const manualRow=await db.prepare('SELECT id FROM users WHERE email=?').bind(manualEmail).first();await post('/api/admin',{action:'verify_email',id:manualRow.id},admin,400);await post('/api/admin',{action:'verify_email',id:manualRow.id,confirmation:'wrong@example.invalid'},admin,409);await post('/api/admin',{action:'verify_email',id:manualRow.id,confirmation:manualEmail},admin);const manuallyConfirmed=await db.prepare('SELECT verified_at,email_verification_method,status FROM users WHERE id=?').bind(manualRow.id).first();check('manual verification records provenance without approving account',!!manuallyConfirmed.verified_at&&manuallyConfirmed.email_verification_method==='admin'&&manuallyConfirmed.status==='pending');await auth('login',manualEmail,pw,403);await post('/api/admin',{action:'approve',id:manualRow.id},admin);const manualSession=cookie(await auth('login',manualEmail,pw));await listing(manualSession);check('manually verified and approved account can sign in');await post('/api/admin',{action:'delete_user',id:manualRow.id},admin,400);await post('/api/admin',{action:'delete_user',id:adm.id,confirmation:adm.id},admin,400);await post('/api/admin',{action:'delete_user',id:manualRow.id,confirmation:manualRow.id},admin);await call('/api/files','GET',manualSession,undefined,401);check('confirmed empty-account deletion revokes access and removes pending verification',(await db.prepare('SELECT count(*) AS n FROM users WHERE id=?').bind(manualRow.id).first()).n===0&&(await db.prepare('SELECT count(*) AS n FROM email_tokens WHERE owner=?').bind(manualRow.id).first()).n===0);
  await auth('register',bUser,pw,202);const bt=await tokenFor(db,bUser);
  const bRow=await db.prepare('SELECT id FROM users WHERE email=?').bind(bUser).first();
  await auth('verify','',pw,200,{token:bt});await auth('login',bUser,pw,403);check('verified alone cannot sign in');await post('/api/admin',{action:'approve',id:bRow.id},admin);
@@ -80,7 +79,7 @@ try{
  await post('/api/folders',{name:'Other',parent:folder.id},b,404);
  const blob=Uint8Array.from([0,1,2,127,128,255,42,0]);const f=(await upload(a,folder.id,'file.bin',blob)).item;
  const text=new TextEncoder().encode('hello preview');const txt=(await upload(a,folder.id,'hello.txt',text)).item;
- check('file quota includes exact byte counts',(await listing(a,folder.id)).usage===blob.length+text.length);
+ check('file quota includes exact byte counts',(await listing(a,folder.id)).usage===blob.length+text.length);await post('/api/admin',{action:'delete_user',id:aRow.id,confirmation:aRow.id},admin,409);check('nonempty account deletion preserves data',(await db.prepare('SELECT count(*) AS n FROM entries WHERE owner=?').bind(aRow.id).first()).n>0);
  const down=await call('/api/files/'+f.id,'GET',a);assert.deepEqual(new Uint8Array(await down.arrayBuffer()),blob);check('original file download attachment',down.headers.get('content-disposition').startsWith('attachment'));
  const preview=await call('/api/files/'+txt.id+'?preview=1','GET',a);check('plain text preview',preview.headers.get('content-type').startsWith('text/plain')&&await preview.text()==='hello preview');
  await call('/api/files/'+txt.id+'?preview=1','HEAD',a);

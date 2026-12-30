@@ -1,3 +1,4 @@
+import { ensureSchema } from './cloud-schema';
 import { env } from 'cloudflare:workers';
 export const E=()=>env as unknown as {DB:D1Database;FILES:R2Bucket;JWT_SECRET?:string;ADMIN_EMAIL?:string;ADMIN_PASSWORD_HASH?:string;EMAIL_FROM?:string;EMAIL?:{send(message:{to:string;from:string;subject:string;text:string}):Promise<unknown>}};
 export const USER_QUOTA=268435456, MAX_FILE=20971520;
@@ -6,7 +7,7 @@ export function result(data:unknown,status=200,extra:Record<string,string>={}){r
 class Failure extends Error {constructor(readonly status:number,readonly code:string){super(code)}}
 export function fail(status:number,code:string):never {throw new Failure(status,code)}
 export async function run(fn:()=>Promise<Response>){
- try{return await fn()}catch(e){
+ try{await ensureSchema(E().DB);return await fn()}catch(e){
   if(e instanceof Failure)return result({error:e.code},e.status);
   const m=e instanceof Error?e.message:'';
   if(m.includes('parent_not_found'))return result({error:'parent_not_found'},404);

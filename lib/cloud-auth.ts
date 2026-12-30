@@ -78,7 +78,7 @@ export const authPost=(r:Request)=>run(async()=>{
  const h=await digest(t),n=now();
  const row=await stmt('SELECT u.id,u.salt,u.verifier,u.kdf,u.verified_at FROM email_tokens t JOIN users u ON u.id=t.owner WHERE t.digest=? AND t.expires>?',h,n).first<{id:string;salt:string;verifier:string;kdf:string;verified_at:number|null}>();
  if(!row||row.verified_at)fail(400,'invalid_token');await throttle(r,'verify',row.id);const v=await verifier(password(d.password),row.salt,row.kdf);if(!equal(v,row.verifier))fail(401,'invalid_credentials');
- const changed=await stmt("UPDATE users SET email=(SELECT email FROM email_tokens WHERE digest=? AND owner=users.id),verified_at=?,status=CASE WHEN status='legacy' THEN 'approved' ELSE status END WHERE id!=? AND id=(SELECT owner FROM email_tokens WHERE digest=? AND expires>?) AND verified_at IS NULL AND status IN('legacy','pending','approved') AND EXISTS(SELECT 1 FROM email_tokens WHERE digest=? AND email!=?) RETURNING id",h,n,ADMIN,h,n,h,normalized(E().ADMIN_EMAIL)).first<{id:string}>();
+ const changed=await stmt("UPDATE users SET email=(SELECT email FROM email_tokens WHERE digest=? AND owner=users.id),verified_at=?,email_verification_method='link',status=CASE WHEN status='legacy' THEN 'approved' ELSE status END WHERE id!=? AND id=(SELECT owner FROM email_tokens WHERE digest=? AND expires>?) AND verified_at IS NULL AND status IN('legacy','pending','approved') AND EXISTS(SELECT 1 FROM email_tokens WHERE digest=? AND email!=?) RETURNING id",h,n,ADMIN,h,n,h,normalized(E().ADMIN_EMAIL)).first<{id:string}>();
  if(!changed)fail(400,'invalid_token');
  await stmt('DELETE FROM email_tokens WHERE owner=? AND digest=?',changed.id,h).run();
  return result({verified:true});
