@@ -1,42 +1,39 @@
 # cf-cloud
 
-A private, multilingual file workspace built on [Cloudflare Workers](https://developers.cloudflare.com/workers/), [R2](https://developers.cloudflare.com/r2/) and [D1](https://developers.cloudflare.com/d1/), with vinext, React and TypeScript.
-
-**English · Español · 简体中文**
+Private multilingual file workspace for [Cloudflare Workers](https://developers.cloudflare.com/workers/), [R2](https://developers.cloudflare.com/r2/) and [D1](https://developers.cloudflare.com/d1/), built with vinext, React and TypeScript. English · Español · 简体中文.
 
 ## English
 
-cf-cloud supports account registration and sign-in, private directories, uploads (including drag and drop), downloads, renaming, empty-folder deletion, search and sorting. The interface adapts to mobile screens and remembers the selected language. R2 stores the private file bytes; D1 stores accounts, sessions, file metadata and quotas.
+Register with an email and password, confirm the single-use 24-hour email link, then wait for the instance administrator to approve access. Existing legacy accounts retain their data and can attach a verified email. Signed seven-day JWT sessions use secure HttpOnly cookies and server-side revocation. Passwords use salted scrypt. The administrator identity is configured exclusively with Worker secrets.
 
-The initial release limits individual files to 20 MiB, each account to 256 MiB and 1,000 items, and the entire installation to 10 GiB, 100,000 items and 500 accounts. It uses secure session cookies, salted scrypt (N=32768, r=8, p=3) password hashes, bounded uploads, owner-scoped operations and same-origin checks. Downloaded files are attachments, not executable web previews. No public links, password recovery, synchronization clients, or end-to-end encryption are included yet. A service operator with appropriate account permissions can access storage; keep an independent backup of important data.
+New accounts receive 100 MB (100,000,000 bytes), a 20 MiB per-file limit and permission to upload/delete by default. Administrators can adjust the defaults and individual users' quota, maximum upload, upload permission and deletion permission, or suspend access. The administrator has no application-level upload or storage quota; Cloudflare request-body and R2 platform limits still apply. Legacy quotas are preserved.
 
-### Development
+Files are private by default. Supported image, audio, video, PDF and plain-text previews are served under restricted policies. Temporary download links can be generated for one hour, one day or seven days, revoked by their owner and used without an account until expiry; recipients can save or forward downloaded files. No end-to-end encryption or password recovery is provided. Authorized operators can access storage; keep an independent backup.
 
-Requires Node.js 24 and npm. Install with `npm ci`, start the local development server with `npm run dev`, and see deployment instructions below. Run `npm run typecheck` and `npm test` before deployment. Tests use disposable, isolated local D1/R2 and the production bundle, never production data.
+## Deployment and development
 
-### Deployment
-
-1. Authenticate with the Cloudflare CLI and verify the intended account owns the custom domain.
-2. Provision an exclusive D1 database named `cf-cloud-db` and a private R2 bucket named `cf-cloud-files`. Do not enable a public R2 URL or domain.
-3. Apply the migration in `migrations/*.sql` to that database before deployment, using the D1 migrations command and its database ID. Verify the migration before exposing the service.
-4. Run `npm run deploy`. The programmatic configuration specifies `cf-cloud.manalejandro.com`, enables observability and logs, disables traces and query-string logging, and disables public workers.dev and preview URLs.
-5. Verify the deployment version, HTTPS, static assets and basic application behavior. Keep storage private and review resource usage. Do not commit credentials, local state, database files or user uploads.
+- Node.js 24 and npm: `npm ci`, `npm run typecheck`, `npm test`. Tests use isolated D1/R2 and simulated email, never production data.
+- Use an exclusive D1 database named `cf-cloud-db` and private R2 bucket `cf-cloud-files`. Keep public bucket URLs disabled. Configure a verified [Email Sending domain](https://developers.cloudflare.com/email-service/configuration/send-bindings/) and the Workers plan needed to send to arbitrary recipients.
+- Configure these **Worker secrets** before activating this release: `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (hex 16-byte salt, colon, hex 32-byte scrypt digest), `JWT_SECRET` (at least 32 cryptographically random bytes encoded in hex), `EMAIL_FROM` (verified sender). Never put values in Git or chat.
+- For a first installation only, run `python3 scripts/prepare-secrets.py` in your own terminal. It prompts for the email addresses and creates a private permission-0600 JSON input for `cf deploy --prebuilt --secrets-file <private-file>`. Use the same JWT secret on subsequent deploys; rotation invalidates all existing sessions. Do not copy the password into command arguments.
+- For upgrades from v1, back up D1, verify the intended Worker and resources, apply pending migrations in numeric order before activating the new bundle, and verify migration preserves existing users and file metadata. Existing users must sign in again after JWT migration. Do not revert to v1 after accepting files above 20 MiB, because the old reader cannot interpret the new size field.
+- Run `npm run build` then deploy the verified build using your configured secret strategy. Confirm HTTPS, email delivery, registration approval, file access and previews. The domain in the checked-in config is `cf-cloud.manalejandro.com`; customize for other instances. Logs enabled, traces and query-string logging disabled.
 
 ## Español
 
-cf-cloud permite registrarse, iniciar sesión, crear carpetas privadas, subir archivos arrastrándolos, descargarlos, renombrarlos, eliminar archivos y carpetas vacías, buscar y ordenar. La interfaz se adapta al móvil y recuerda el idioma. R2 almacena los archivos privados y D1 las cuentas, sesiones, metadatos y cuotas.
+Registro con correo y contraseña, enlace de verificación de un solo uso (24 h) y aprobación del administrador antes de acceder. Las cuentas antiguas conservan los datos y pueden asociar un correo verificado. JWT de siete días en cookies seguras y sesiones revocables; contraseñas con scrypt y sal aleatoria.
 
-La primera versión admite archivos de hasta 20 MiB, 256 MiB y 1.000 elementos por cuenta; el límite global es 10 GiB, 100.000 elementos y 500 cuentas. Usa cookies seguras, contraseñas con hash scrypt (N=32768, r=8, p=3) y sal aleatoria, control de propietario, límites de carga y comprobaciones de origen. Las descargas se entregan como adjuntos. Aún no incluye enlaces públicos, recuperación de contraseñas, clientes de sincronización ni cifrado de extremo a extremo. El operador autorizado puede acceder al almacenamiento; conserva una copia independiente de los datos importantes.
+Cuota inicial de 100 MB (100.000.000 bytes), máximo 20 MiB por archivo y permisos de subida y borrado. El administrador puede cambiar valores predeterminados y límites/permisos por usuario, aprobar y suspender cuentas. No tiene cuota ni límite de subida impuesto por la aplicación; se mantienen los límites técnicos de Cloudflare/R2. Interfaz adaptable, vistas previas seguras y enlaces temporales de descarga de 1 hora, 1 día o 7 días, revocables por su propietario. Los archivos son privados por defecto. No hay cifrado de extremo a extremo ni recuperación de contraseña.
 
-**Desarrollo y despliegue:** instala Node.js 24, ejecuta `npm ci`, `npm run dev`, `npm run typecheck` y `npm test`. Las pruebas utilizan D1 y R2 locales aislados. Crea una base D1 exclusiva `cf-cloud-db` y un bucket R2 privado `cf-cloud-files`, aplica la migración `migrations/*.sql` antes de `npm run deploy` y verifica el dominio HTTPS. Los logs están activados, las trazas y las cadenas de consulta desactivadas. No publiques credenciales ni datos de usuarios.
+**Desarrollo y despliegue:** Node.js 24, `npm ci`, `npm run typecheck`, `npm test`. D1/R2 aislados y correo simulado. Configurar el dominio de envío verificado y los cuatro secretos del apartado anterior antes de activar la versión. Para la primera configuración, ejecutar `python3 scripts/prepare-secrets.py` desde una terminal privada. Migrar D1 en orden numérico con copia de seguridad; comprobar los datos existentes. No compartir secretos ni datos privados. Mantener el bucket privado.
 
 ## 简体中文
 
-cf-cloud 支持注册、登录、私有文件夹、拖放上传、下载、重命名、删除文件及空文件夹、搜索和排序。界面适配移动设备并记住语言设置。R2 保存私有文件内容，D1 保存账户、会话、文件元数据与配额。
+通过邮箱和密码注册、24 小时内使用一次性链接验证邮箱，并等待管理员批准后才能登录。旧账户保留原始数据，可绑定已验证邮箱。使用七天有效的 JWT、安全 HttpOnly Cookie、可撤销会话以及带随机盐的 scrypt 密码哈希。
 
-初始版本单文件上限为 20 MiB，每个账户为 256 MiB 和 1,000 个项目，全站上限为 10 GiB、100,000 个项目及 500 个账户。使用安全会话 Cookie、随机盐与 scrypt (N=32768, r=8, p=3) 密码哈希、所有者权限检查、上传大小限制及同源验证。下载以附件形式提供。目前不支持公开共享链接、密码恢复、同步客户端或端到端加密。具有相应权限的服务运营者仍可访问存储；请独立备份重要数据。
+新账户默认 100 MB（100,000,000 字节）、单文件 20 MiB，并允许上传和删除。管理员可修改默认值和各用户的配额、上传限制及权限，也可批准或暂停账户。管理员没有应用层存储或上传配额，但仍受 Cloudflare/R2 平台限制。响应式界面支持安全预览及 1 小时、1 天、7 天有效的可撤销下载链接。文件默认私有；暂不提供端到端加密或密码找回。
 
-**开发与部署：** 安装 Node.js 24，运行 `npm ci`、`npm run dev`、`npm run typecheck` 和 `npm test`。测试只使用隔离的本地 D1/R2。创建专用 D1 数据库 `cf-cloud-db` 与私有 R2 存储桶 `cf-cloud-files`，先执行 `migrations/*.sql`，再运行 `npm run deploy`，并验证 HTTPS 域名。启用日志，禁用追踪和查询字符串记录。不要提交凭据、用户文件或本地数据。
+**开发和部署：** Node.js 24，运行 `npm ci`、`npm run typecheck`、`npm test`。测试仅使用隔离 D1/R2 和模拟邮件。启用已验证的邮件发送域，并在发布前配置上述四个 Worker 密钥。初次配置可在私有终端运行 `python3 scripts/prepare-secrets.py`。备份 D1 并按顺序迁移，确认旧数据完整。不要公开密钥或用户文件，保持 R2 存储桶私有。
 
 ## License
 

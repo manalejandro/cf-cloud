@@ -1,0 +1,90 @@
+/* CF Cloud — private workspace. Color roles derive from the cloud-folder mark. */
+:root{--ink:#102D46;--muted:#526878;--line:#D7E2E6;--blue:#116D70;--blue-dark:#0B5357;--surface:#FFFFFF;--bg:#F2F6F7;--accent-soft:#E0F4EF;--nav:#102D46;--nav-muted:#C1D5DE;--focus:#147C83;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{background:var(--bg);color:var(--ink)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.auth-page{background:var(--bg)}
+.auth-grid{border-radius:24px;border:1px solid var(--line);box-shadow:0 12px 48px #102d4610}
+.pitch{background:linear-gradient(145deg,#102D46,#164B58);color:#fff}
+.pitch h1{font-size:clamp(2.5rem,5vw,4.35rem);font-weight:740;letter-spacing:-.045em;line-height:1.04}
+.pitch>p,.pitch-note,.eyebrow{color:#D8E9EF}
+.eyebrow{background:#ffffff12;border-color:#ffffff30}
+.cloud-illustration{max-width:380px;margin:20px auto}
+.illus-cloud{width:152px;height:152px;background:none;border-radius:28px;box-shadow:none;transform:none}
+.illus-cloud img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 24px #071d3560)}
+.float{background:#E0F4EF;color:#116D70;box-shadow:0 8px 24px #071d3540}
+.orbit{border-color:#bde8df42}
+.auth-panel,.small-mark{background:var(--surface)}
+.small-mark{color:var(--blue);background:var(--accent-soft);border-radius:14px}
+.auth-box h2{color:var(--ink);font-weight:720;letter-spacing:-.03em}
+.auth-box>p,.switch-mode,.safety{color:var(--muted)}
+label{color:var(--ink);font-size:.875rem}
+label input,.password-wrap,.native-modal select,.policy-form select{background:#F7FAFA;border-color:var(--line);color:var(--ink);border-radius:12px}
+.password-wrap input{background:transparent}
+.password-wrap:focus-within,.searchbox:focus-within{box-shadow:0 0 0 2px var(--focus)}
+.primary,.secondary,.danger-btn{min-height:44px;border-radius:12px;font-weight:650;transition:background .15s,box-shadow .15s}
+.primary{background:var(--blue);color:#fff;box-shadow:none}
+.primary:hover:not(:disabled){background:var(--blue-dark)}
+.secondary,.language{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.secondary:hover:not(:disabled){background:var(--accent-soft)}
+.textbtn,.brandAccent,.safety svg{color:var(--blue)}
+.workspace{background:var(--bg)}
+.sidebar{background:var(--nav);border:0;color:#E7FAFF;padding:24px 18px 18px;gap:8px}
+.sidebar .brand{color:#fff;margin-bottom:32px}
+.sidebar .brandAccent{color:#68E0D0}
+.side-label{color:var(--nav-muted);font-size:.75rem}
+.side-item{color:#D1E4EC;border-radius:10px;font-size:.875rem;min-height:48px}
+.side-item:hover,.side-item.active{color:#fff;background:#285468}
+.side-item.active{box-shadow:inset 3px 0 #39D8C1}
+.storage{background:#193D54;border:1px solid #33586C;color:#fff}
+.storage p,.storage .secure,.sidebar .account small{color:#C1D5DE}
+.storage .meter{background:#33586C}
+.storage .meter>div{background:#39D8C1}
+.sidebar .avatar{background:#285468;color:#B1F8EA}
+.sidebar .account strong{color:#fff}
+.sidebar .icon-btn{color:#D1E4EC}
+.sidebar .icon-btn:hover{color:#fff;background:#285468}
+.drive-header{background:var(--surface);border-color:var(--line)}
+.searchbox{background:#F7FAFA;border-color:var(--line);color:var(--muted)}
+.searchbox input{color:var(--ink)}
+.drive-title h1{font-weight:720;font-size:clamp(1.75rem,4vw,2.4rem);letter-spacing:-.04em}
+.breadcrumb,.drive-footer{color:var(--muted)}
+.breadcrumb button,.drive-footer svg{color:var(--blue)}
+.empty{border:1px dashed #A9C6CA;border-radius:20px;background:var(--surface)}
+.empty-icon{background:var(--accent-soft);color:var(--blue)}
+.table-card{background:var(--surface);border-color:var(--line);border-radius:16px;box-shadow:0 4px 20px #102d4608}
+th{background:#F4F8F8;color:var(--muted);border-color:var(--line);font-size:.75rem}
+td{color:var(--muted);border-color:var(--line)}
+tbody tr:hover{background:#F2F8F7}
+.file-name{color:var(--ink);font-size:.875rem}
+.file-name small{color:var(--muted)}
+.file-icon{background:#E3EDF4;color:#214E69}
+.file-icon.folder{background:var(--accent-soft);color:var(--blue)}
+.icon-btn{color:var(--muted);min-width:44px;min-height:44px}
+.icon-btn:hover{color:var(--blue);background:var(--accent-soft)}
+.policy-card,.modal{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.policy-card p{color:var(--muted)}
+.drop-overlay{background:#E0F4EFF5;border-color:var(--blue);color:var(--blue-dark)}
+.upload-progress{color:var(--blue)}
+.spinner{border-color:var(--line);border-top-color:var(--blue)}
+.loading{color:var(--muted)}
+@media(max-width:850px){
+.sidebar{padding:10px 12px;gap:8px}
+.sidebar .side-item{min-width:0;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+.sidebar .storage{margin:0}
+.sidebar .side-bottom{min-width:0}
+.sidebar .account strong,.sidebar .account small{max-width:100%}
+.toolbar{gap:8px}
+.drive-content,.admin-panel{padding-inline:clamp(12px,4vw,24px)}
+}
+@media(max-width:480px){.auth-grid{border-radius:18px}.pitch h1{font-size:2rem}.auth-panel{padding-inline:18px}.toolbar .primary,.toolbar .secondary{white-space:normal;flex:0 1 auto}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* Native Android release download; kept below the sign-in form on mobile. */
+.android-download{display:grid;gap:8px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.android-download-button{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;border:1px solid #B3D8D1;border-radius:12px;background:var(--accent-soft);color:var(--blue-dark);text-decoration:none}
+.android-download-button:hover{background:#D0ECE5;border-color:var(--blue)}
+.android-download-button svg{width:24px;height:24px;flex-shrink:0}
+.android-download-button span{display:grid;gap:3px;min-width:0}
+.android-download-button strong{font-size:.875rem;line-height:1.35}
+.android-download-button small{font-size:.75rem;color:var(--muted);line-height:1.4}
+.android-release-notes{justify-self:start;color:var(--blue);font-size:.75rem;text-underline-offset:3px}

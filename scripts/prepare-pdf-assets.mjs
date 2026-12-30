@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const root='node_modules/pdfjs-dist';
+const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
+if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Unexpected PDF.js version');
+const dest=path.join('public','pdfjs-assets',version);
+fs.mkdirSync(dest,{recursive:true});
+fs.copyFileSync(path.join(root,'build','pdf.worker.min.mjs'),path.join(dest,'pdf.worker.min.mjs'));
+for(const dir of ['cmaps','standard_fonts','wasm','iccs'])fs.cpSync(path.join(root,dir),path.join(dest,dir),{recursive:true});
+fs.copyFileSync(path.join(root,'LICENSE'),path.join(dest,'LICENSE'));
+console.log('PDF.js assets prepared:',version);

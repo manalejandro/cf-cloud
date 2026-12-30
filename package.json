@@ -5,6 +5,7 @@
   "packageManager": "npm@11.21.3",
   "dependencies": {
     "@vinext/cloudflare": "^1.5.1",
+    "pdfjs-dist": "6.5.438",
     "react": "latest",
     "react-dom": "latest",
     "react-server-dom-webpack": "^19.3.1",
@@ -19,10 +20,10 @@
     "@vitejs/plugin-react": "^6.4.0",
     "@vitejs/plugin-rsc": "^0.5.41",
     "cf": "^1.4.0",
+    "miniflare": "5.20261217.1",
     "tailwindcss": "latest",
     "typescript": "latest",
-    "vite": "^8.4.6",
-    "miniflare": "5.20261217.1"
+    "vite": "^8.4.6"
   },
   "type": "module",
   "scripts": {
@@ -31,12 +32,18 @@
     "start": "vite preview",
     "deploy": "vinext-cloudflare deploy",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node scripts/smoke-local.mjs"
+    "test": "npm run build && node scripts/smoke-local.mjs",
+    "prebuild": "node scripts/prepare-pdf-assets.mjs",
+    "predev": "node scripts/prepare-pdf-assets.mjs",
+    "predeploy": "node scripts/prepare-pdf-assets.mjs"
   },
   "license": "MIT",
   "description": "A private multilingual file workspace on Cloudflare Workers",
   "repository": {
     "type": "git",
     "url": "https://github.com/manalejandro/cf-cloud.git"
+  },
+  "overrides": {
+    "fflate": "0.7.5"
   }
 }

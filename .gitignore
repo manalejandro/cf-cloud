@@ -15,3 +15,18 @@ coverage/
 .wrangler/
 test-results/
 playwright-report/
+
+# Android local artifacts and private key material
+/cfcloudapp/.idea/
+/cfcloudapp/app/debug/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Generated PDF.js runtime assets (prepared from npm dependency)
+/public/pdfjs-assets/

@@ -13,13 +13,18 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/cfcloud-logo.svg", "!/pdfjs-assets/*"],
     },
     env: {
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),
       DB: bindings.d1({ name: "cf-cloud-db" }),
       FILES: bindings.r2({ name: "cf-cloud-files" }),
+ EMAIL: bindings.sendEmail({}),
+ JWT_SECRET: bindings.secret(),
+ ADMIN_EMAIL: bindings.secret(),
+ ADMIN_PASSWORD_HASH: bindings.secret(),
+ EMAIL_FROM: bindings.secret(),
     },
   }),
 });

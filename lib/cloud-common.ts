@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-export const E=()=>env as unknown as {DB:D1Database;FILES:R2Bucket};
+export const E=()=>env as unknown as {DB:D1Database;FILES:R2Bucket;JWT_SECRET?:string;ADMIN_EMAIL?:string;ADMIN_PASSWORD_HASH?:string;EMAIL_FROM?:string;EMAIL?:{send(message:{to:string;from:string;subject:string;text:string}):Promise<unknown>}};
 export const USER_QUOTA=268435456, MAX_FILE=20971520;
 export const HEAD={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin','Vary':'Cookie'};
 export function result(data:unknown,status=200,extra:Record<string,string>={}){return Response.json(data,{status,headers:{...HEAD,...extra}})}
@@ -12,7 +12,9 @@ export async function run(fn:()=>Promise<Response>){
   if(m.includes('parent_not_found'))return result({error:'parent_not_found'},404);
   if(m.includes('user_quota')||m.includes('service_quota'))return result({error:'quota_exceeded'},507);
   if(m.includes('account_limit'))return result({error:'registration_unavailable'},503);
-  if(m.includes('UNIQUE constraint failed: users.username'))return result({error:'username_unavailable'},409);
+  if(m.includes('UNIQUE constraint failed: users.email'))return result({error:'email_unavailable'},409);
+ if(m.includes('permission_denied'))return result({error:'permission_denied'},403);
+ if(m.includes('UNIQUE constraint failed: users.username'))return result({error:'username_unavailable'},409);
   if(m.includes('entry_name'))return result({error:'name_taken'},409);
   return result({error:'service_unavailable'},503);
  }

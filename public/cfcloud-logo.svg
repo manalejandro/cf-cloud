@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="CF Cloud">
+ <rect width="108" height="108" rx="24" fill="#102D46"/>
+ <path d="M33 70H76C85 70 90 64 90 56C90 48 84 42 76 42C73 30 63 25 54 28C44 29 38 35 36 45C25 45 18 52 18 61C18 66 23 70 29 70Z" fill="none" stroke="#E7FAFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M43 49H52L56 54H67Q70 54 70 57V72Q70 75 67 75H43Q40 75 40 72V52Q40 49 43 49Z" fill="#39D8C1"/>
+ <path d="M44 61H66V63H44Z" fill="#102D46"/>
+</svg>
